@@ -108,6 +108,42 @@
         "type": "any",
         "dimensionality": "matrix"
       }
+    },
+    {
+      "id": "SPARK_SPREAD",
+      "name": "SPARK_SPREAD",
+      "description": "Computes the live U.S., UK, or EU clean spark spread (or CHP effective spread) for a power zone.",
+      "helpUrl": "https://www.oilpriceapi.com/tools/excel-support",
+      "parameters": [
+        {
+          "name": "zone",
+          "description": "Power zone or alias, for example houston, mid_atlantic, gb, de_lu, fr, or nl.",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "heatRate",
+          "description": "Optional plant heat rate in MMBtu/MWh (4.0 to 15.0). Omit if using efficiency.",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "efficiency",
+          "description": "Optional thermal efficiency as decimal (0.22 to 0.85) or percent (22 to 85).",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "chpThermalPct",
+          "description": "Optional CHP waste-heat recovery efficiency (0.05 to 0.60 or 5 to 60).",
+          "type": "number",
+          "optional": true
+        }
+      ],
+      "result": {
+        "type": "number",
+        "dimensionality": "scalar"
+      }
     }
   ]
 }
