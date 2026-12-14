@@ -16,6 +16,7 @@ import {
   oilpricePriceInfo,
   oilpricePriceStatus,
   oilpricePriceUnit,
+  oilpriceSparkSpread,
   registerOilpriceFunctions,
 } from "../../src/functions/functions";
 
@@ -696,12 +697,12 @@ describe("OilPrice custom functions MVP", () => {
   it("registers the public function surface (base + freshness/units helpers)", () => {
     registerOilpriceFunctions();
 
-    // 3 base functions + STATUS (#55) + UNIT/INFO (#56). The three helpers are
-    // registered as bare leaves (OILPRICE.STATUS/UNIT/INFO) — NOT PRICE.* —
+    // 3 base functions + STATUS (#55) + UNIT/INFO (#56) + SPARK_SPREAD. The helpers
+    // are registered as bare leaves (OILPRICE.STATUS/UNIT/INFO/SPARK_SPREAD) — NOT PRICE.* —
     // because Namespace is OILPRICE and PRICE is already a callable function;
     // making PRICE both a function and a namespace parent breaks in Excel (P0-2).
     expect((globalThis as any).CustomFunctions.associate).toHaveBeenCalledTimes(
-      6,
+      7,
     );
     expect((globalThis as any).CustomFunctions.associate).toHaveBeenCalledWith(
       "PRICE",
@@ -726,6 +727,10 @@ describe("OilPrice custom functions MVP", () => {
     expect((globalThis as any).CustomFunctions.associate).toHaveBeenCalledWith(
       "INFO",
       oilpricePriceInfo,
+    );
+    expect((globalThis as any).CustomFunctions.associate).toHaveBeenCalledWith(
+      "SPARK_SPREAD",
+      oilpriceSparkSpread,
     );
   });
 });

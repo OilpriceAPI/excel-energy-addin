@@ -182,6 +182,13 @@ const ENDPOINT_CATALOG: EndpointCatalogEntry[] = [
     description: "Futures curves, OHLC, spreads, and analytics",
   },
   {
+    id: "spreads",
+    path: "/v1/spreads/{view}",
+    pattern:
+      /^\/v1\/spreads\/(spark(\/(all|historical))?|crack(\/(all|historical))?|gasoil-crack|basis(\/(all|historical))?|curve-structure(\/all)?|margin(\/(all|historical))?|physical-premium(\/(all|historical))?)$/,
+    description: "Spark, crack, basis, curve structure, margin, and physical premium spreads",
+  },
+  {
     id: "commodities",
     path: "/v1/commodities",
     pattern: /^\/v1\/commodities$/,
@@ -259,6 +266,12 @@ const NUMERIC_FIELDS = new Set([
   "change_percent",
   "volume",
   "open_interest",
+  "spark_spread",
+  "clean_spark_spread",
+  "chp_effective_spread",
+  "srmc",
+  "fuel_cost_per_mwh",
+  "carbon_cost_per_mwh",
 ]);
 
 function cellError(code: string, message: string): string {
@@ -1196,6 +1209,140 @@ export function registerOilpriceFunctions(): void {
   CustomFunctions.associate("STATUS", oilpricePriceStatus);
   CustomFunctions.associate("UNIT", oilpricePriceUnit);
   CustomFunctions.associate("INFO", oilpricePriceInfo);
+  CustomFunctions.associate("SPARK_SPREAD", oilpriceSparkSpread);
+}
+
+/**
+ * Computes the live U.S., UK, or EU clean spark spread (or CHP effective spread)
+ * for a power hub / bidding zone.
+ * @customfunction SPARK_SPREAD
+ * @param zone Power zone code or alias (e.g. houston, mid_atlantic, gb, de_lu, fr, nl).
+ * @param heatRate Optional plant heat rate in MMBtu/MWh (4.0 to 15.0). Omit if using efficiency.
+ * @param efficiency Optional thermal efficiency (0.22..0.85 or 22..85%). Omit if using heatRate.
+ * @param chpThermalPct Optional CHP waste-heat recovery efficiency (0.05..0.60 or 5..60%).
+ * @returns Numeric clean spark spread (or CHP effective spread when chpThermalPct is set), or a worksheet-readable error string.
+ */
+export async function oilpriceSparkSpread(
+  zone: string,
+  heatRate?: number | null,
+  efficiency?: number | null,
+  chpThermalPct?: number | null,
+): Promise<number | string> {
+  const normalizedZone = (zone || "").trim().toLowerCase();
+  if (!normalizedZone) {
+    return cellError(
+      "INVALID_ZONE",
+      "Enter a power zone (e.g. houston, gb, de_lu)",
+    );
+  }
+
+  const hasHeatRate = heatRate !== null && heatRate !== undefined;
+  const hasEfficiency = efficiency !== null && efficiency !== undefined;
+  const hasChp = chpThermalPct !== null && chpThermalPct !== undefined;
+
+  if (hasHeatRate && hasEfficiency) {
+    return cellError(
+      "INVALID_PARAM",
+      "Specify either heatRate or efficiency, not both",
+    );
+  }
+
+  const params: string[] = [
+    `zone=${encodeURIComponent(normalizedZone)}`,
+    "include_components=false",
+  ];
+
+  if (hasHeatRate) {
+    if (
+      typeof heatRate !== "number" ||
+      !Number.isFinite(heatRate) ||
+      heatRate < 4.0 ||
+      heatRate > 15.0
+    ) {
+      return cellError(
+        "INVALID_PARAM",
+        "heatRate must be between 4.0 and 15.0 MMBtu/MWh",
+      );
+    }
+    params.push(`heat_rate=${encodeURIComponent(String(heatRate))}`);
+  }
+
+  if (hasEfficiency) {
+    if (
+      typeof efficiency !== "number" ||
+      !Number.isFinite(efficiency) ||
+      efficiency < 0.22 ||
+      efficiency > 85.0
+    ) {
+      return cellError(
+        "INVALID_PARAM",
+        "efficiency must be between 0.22 and 0.85 (or 22 to 85)",
+      );
+    }
+    params.push(`efficiency=${encodeURIComponent(String(efficiency))}`);
+  }
+
+  if (hasChp) {
+    if (
+      typeof chpThermalPct !== "number" ||
+      !Number.isFinite(chpThermalPct) ||
+      chpThermalPct < 0.05 ||
+      chpThermalPct > 60.0
+    ) {
+      return cellError(
+        "INVALID_PARAM",
+        "chpThermalPct must be between 0.05 and 0.60 (or 5 to 60)",
+      );
+    }
+    params.push(
+      `chp_thermal_efficiency=${encodeURIComponent(String(chpThermalPct))}`,
+    );
+  }
+
+  const apiKey = await getApiKey();
+  if (!apiKey) {
+    return cellError("AUTH_REQUIRED", "Set API key in OilPrice pane");
+  }
+
+  try {
+    const payload = await apiGet("/v1/spreads/spark", params.join("&"), apiKey);
+    const data = payload?.data;
+    if (!data || typeof data !== "object") {
+      return cellError(
+        "NO_DATA",
+        "No spark spread returned. Check the zone or plan access",
+      );
+    }
+    if (typeof data.error === "string") {
+      return cellError(
+        "INVALID_ZONE",
+        typeof data.message === "string" && data.message.trim()
+          ? data.message
+          : "Invalid spark spread zone",
+      );
+    }
+    const spreadValue =
+      hasChp && typeof data.chp_effective_spread === "number"
+        ? data.chp_effective_spread
+        : typeof data.clean_spark_spread === "number"
+          ? data.clean_spark_spread
+          : data.spark_spread;
+    if (spreadValue === null || spreadValue === undefined) {
+      return cellError("NO_DATA", "No numeric spark spread returned");
+    }
+    if (typeof spreadValue !== "number" || !Number.isFinite(spreadValue)) {
+      return cellError(
+        "INVALID_RESPONSE",
+        "API returned a malformed spark spread",
+      );
+    }
+    return spreadValue;
+  } catch (error) {
+    if (isResponseError(error)) {
+      return cellError(error.code, error.message);
+    }
+    return cellError("NETWORK_ERROR", "Cannot reach API");
+  }
 }
 
 registerOilpriceFunctions();
