@@ -29,6 +29,8 @@ futures prices, it supports these production endpoint families:
 | --- | --- |
 | EIA WPSR inventories | `=OILPRICE.GET("/v1/ei/oil_inventories/latest")` |
 | OPEC production | `=OILPRICE.GET("/v1/ei/opec_productions/latest")` |
+| UK NBP gas curve (pence per therm) | `=OILPRICE.GET("/v1/futures/nbp-gas", "date=2026-12-23")` |
+| Irish power contract history (EUR per MWh) | `=OILPRICE.GET("/v1/futures/irish-power/historical", "contract=2027-Q1")` |
 | Rig counts | `=OILPRICE.GET("/v1/rig-counts/latest")` |
 | Storage | `=OILPRICE.GET("/v1/storage/cushing")` |
 | Marine bunker fuels | `=OILPRICE.GET("/v1/bunker-fuels/all")` |
@@ -36,6 +38,10 @@ futures prices, it supports these production endpoint families:
 | Well permits | `=OILPRICE.GET("/v1/ei/well-permits/preview")` |
 | Drilling intelligence | `=OILPRICE.GET("/v1/drilling-intelligence/summary")` |
 | Account analytics | `=OILPRICE.GET("/v1/analytics/statistics", "code=BRENT_CRUDE_USD&period=30d")` |
+
+NBP quarters, seasons and years are averages derived from the monthly contracts
+and show `derived` as TRUE. Irish power is thinly traded, so a settlement may be
+an exchange estimate.
 
 Nested records spill into dot-named columns such as `operator.name` and
 `freshness.status`; nested summaries spill into dot-named field rows. This
