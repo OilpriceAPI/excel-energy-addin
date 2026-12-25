@@ -182,6 +182,13 @@ const ENDPOINT_CATALOG: EndpointCatalogEntry[] = [
     description: "Futures curves, OHLC, spreads, and analytics",
   },
   {
+    id: "settlement-curves",
+    path: "/v1/futures/{nbp-gas|irish-power}",
+    pattern: /^\/v1\/futures\/(nbp-gas|irish-power)(\/historical)?$/,
+    description:
+      "Daily UK NBP gas (pence per therm) and Irish power (EUR per MWh) curves; /historical needs contract=2027-Q1",
+  },
+  {
     id: "spreads",
     path: "/v1/spreads/{view}",
     pattern:
@@ -785,7 +792,27 @@ function futuresToTable(payload: any): Table {
     return spreadsToTable(payload.spreads);
   }
 
+  // UK NBP gas and Irish power: keep the unit on every row (NBP is in pence).
+  if (Array.isArray(payload?.settlements)) {
+    return arrayToTable(
+      payload.settlements.map((entry: Record<string, unknown>) => ({
+        contract: payload.contract,
+        ...entry,
+        unit: payload.unit,
+      })),
+    );
+  }
+
   const contracts = payload?.contracts;
+  if (payload?.trade_date && Array.isArray(contracts)) {
+    return arrayToTable(
+      contracts.map((entry: Record<string, unknown>) => ({
+        trade_date: payload.trade_date,
+        ...entry,
+        unit: payload.unit,
+      })),
+    );
+  }
   if (!Array.isArray(contracts) || contracts.length === 0) {
     return tableError("NO_DATA", "No data returned");
   }
@@ -815,6 +842,7 @@ function isFuturesPayload(payload: any): boolean {
     payload != null &&
     typeof payload === "object" &&
     (Array.isArray(payload.contracts) ||
+      Array.isArray(payload.settlements) ||
       Array.isArray(payload.spreads) ||
       Array.isArray(payload.spread_data))
   );
